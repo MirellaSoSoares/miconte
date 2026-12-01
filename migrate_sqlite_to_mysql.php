@@ -84,7 +84,9 @@ try {
             autor VARCHAR(255) NOT NULL,
             capa VARCHAR(255) NULL,
             sinopse TEXT NULL,
-            quantidade INT DEFAULT 0
+            generos VARCHAR(100) NULL,
+            quantidade INT DEFAULT 0,
+            status VARCHAR(20) NOT NULL DEFAULT 'disponivel'
         )
         ENGINE=InnoDB
         DEFAULT CHARSET=utf8mb4

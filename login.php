@@ -1,8 +1,7 @@
 <?php
 
 include 'miconn.php';
-
-session_start();
+require_once 'session_boot.php';
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: index.php");
@@ -13,7 +12,7 @@ $email = trim($_POST['email'] ?? '');
 $senha = $_POST['senha'] ?? '';
 $tipoLogin = $_POST['tipo_login'] ?? '';
 
-$tiposPermitidos = ['aluno', 'professor', 'admin'];
+$tiposPermitidos = ['aluno', 'admin'];
 
 if (
     empty($email) ||
@@ -58,10 +57,6 @@ try {
     if ($usuario['tipo'] === 'aluno') {
 
         header("Location: aluno.php");
-
-    } elseif ($usuario['tipo'] === 'professor') {
-
-        header("Location: professor.php");
 
     } elseif ($usuario['tipo'] === 'admin') {
 

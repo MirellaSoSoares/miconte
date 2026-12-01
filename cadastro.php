@@ -11,7 +11,6 @@ include 'miconn.php';
         <!-- Campo único para escolher tipo -->
         <select name="tipo">
             <option value="aluno">Aluno</option>
-            <option value="professor">Professor</option>
         </select>
         
         <button type="submit">Cadastrar</button>
@@ -29,6 +28,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // Validação do domínio institucional
     if (!str_ends_with($email, "@aluno.sp.gov.br")) {
         die("<p class='mensagem-erro'>É necessário usar o e-mail institucional para login</p>");
+        
     }
 
     try {

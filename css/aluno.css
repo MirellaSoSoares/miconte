@@ -23,12 +23,13 @@
 html, body {
     min-height: 100%;
     height: auto;
+    background: #f4edd6 !important;
 }
 
 body {
     margin: 0;
     font-family: Arial, sans-serif;
-    background: linear-gradient(180deg, #f4edd6 0%, #ece0c0 100%);
+    background: linear-gradient(180deg, #f4edd6 0%, #ece0c0 100%) !important;
     color: var(--texto);
     display: flex;
     flex-direction: column;
@@ -964,8 +965,8 @@ body::before {
     display: none;
     align-items: center;
     justify-content: center;
-    background: rgba(38, 24, 21, 0.46);
-    backdrop-filter: blur(3px);
+    background: rgba(38, 24, 21, 0.14);
+    backdrop-filter: none !important;
     z-index: 3000;
 }
 
@@ -1221,7 +1222,6 @@ body::before {
     padding: 14px 22px;
     min-width: 118px;
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-    font-size: 1rem;
 }
 
 .confirmation-box button:hover,
@@ -1631,36 +1631,35 @@ body::before {
     text-align: center;
 }
 
-@media (max-width: 900px) {
-    .app-shell {
-        flex-direction: column;
-        min-height: auto;
-    }
+/* Proteção do fundo: reservas e modais nunca alteram o fundo da página. */
+html,
+body,
+.app-shell,
+.content,
+.content .panel,
+.panel,
+.panel.active {
+    background: transparent !important;
+}
 
-    .sidebar {
-        width: 100%;
-    }
+html,
+body {
+    background: linear-gradient(180deg, #f4edd6 0%, #ece0c0 100%) !important;
+}
 
-    .content {
-        padding: 18px 20px;
-        overflow: visible;
-        min-height: auto;
-    }
+body::before {
+    z-index: -1;
+}
 
-    .book-card {
-        max-width: 100%;
-    }
+.app-shell {
+    position: relative;
+    z-index: 1;
+}
 
-    .book-actions {
-        align-items: stretch;
-    }
-
-    .book-actions > * {
-        width: auto;
-        flex: 1 1 auto;
-    }
-
-    #calendarioModal {
-        width: min(90vw, 420px);
-    }
+.confirmation-overlay,
+.success-overlay,
+.modal-details,
+.alert-modal-overlay {
+    background: rgba(38, 24, 21, 0.14) !important;
+    backdrop-filter: none !important;
 }

@@ -1,6 +1,6 @@
 <?php
 include 'miconn.php';
-session_start();
+require_once 'session_boot.php';
 
 if (!isset($_SESSION['usuario_id']) || ($_SESSION['tipo'] ?? '') !== 'aluno') {
     header("Location: index.php");
@@ -783,8 +783,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
         .then(response => response.text())
         .then(result => {
             const mensagem = result.trim();
-            fecharModalConfirmacao();
-            fecharCalendario();
+            fecharTodosOsModais();
 
             if (mensagem === 'OK') {
                 const livroAtual = livrosData.find(item => Number(item.id) === Number(livroId));
@@ -844,6 +843,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
             const mensagem = result.trim();
             fecharModalCancelamento();
             fecharDetalhesReserva();
+            fecharTodosOsModais();
 
             if (mensagem === 'OK') {
                 const livroAtual = livrosData.find(item => Number(item.id) === livroId);
@@ -868,6 +868,17 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
     function fecharModalSucesso() {
         resetarModalSucesso();
         setModalVisible('modalSucesso', false);
+    }
+
+    function fecharTodosOsModais() {
+        ['calendarioModal', 'modalConfirmacao', 'detalhesReservaModal', 'cancelarReservaModal', 'modalSucesso', 'alertaModal'].forEach(function (modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.style.display = 'none';
+        });
+
+        document.body.classList.remove('modal-aberto', 'overlay-aberto');
+        document.documentElement.classList.remove('modal-aberto', 'overlay-aberto');
+        document.body.style.overflow = '';
     }
 </script>
 

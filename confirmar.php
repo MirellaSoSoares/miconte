@@ -1,9 +1,14 @@
 <?php
 include 'miconn.php';
-session_start();
+require_once 'session_boot.php';
 
 if (!isset($_SESSION['usuario_id']) || !isset($_SESSION['usuario_email'])) {
     echo "Usuário não autenticado";
+    exit;
+}
+
+if (($_SESSION['tipo'] ?? '') !== 'aluno') {
+    echo "Reserva restrita a alunos";
     exit;
 }
 

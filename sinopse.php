@@ -1,6 +1,6 @@
 <?php
+require_once 'session_boot.php';
 include 'miconn.php';
-session_start();
 
 // Verifica login
 if (!isset($_SESSION['usuario_id']) || $_SESSION['tipo'] != 'aluno') {

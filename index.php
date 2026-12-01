@@ -18,12 +18,6 @@
                 <p>Acesse sua conta para consultar livros e fazer reservas.</p>
             </a>
 
-            <a href="login_professor.php" class="tipo-card professor-card">
-                <div class="icone">👨‍🏫</div>
-                <h2>Professor</h2>
-                <p>Acesse sua área para consultar livros e reservas.</p>
-            </a>
-
             <a href="login_admin.php" class="tipo-card admin-card">
                 <div class="icone">⚙️</div>
                 <h2>Administrador</h2>

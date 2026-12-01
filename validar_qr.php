@@ -1,6 +1,6 @@
 <?php
 include 'miconn.php';
-session_start();
+require_once 'session_boot.php';
 
 if (!isset($_SESSION['usuario_id']) || !isset($_SESSION['tipo'])) {
     http_response_code(401);
@@ -9,9 +9,9 @@ if (!isset($_SESSION['usuario_id']) || !isset($_SESSION['tipo'])) {
 }
 
 $tipoUsuario = strtolower((string) $_SESSION['tipo']);
-if (!in_array($tipoUsuario, ['professor', 'admin'], true)) {
+if ($tipoUsuario !== 'admin') {
     http_response_code(403);
-    echo json_encode(['status' => 'erro', 'mensagem' => 'Acesso restrito ao bibliotecário']);
+    echo json_encode(['status' => 'erro', 'mensagem' => 'Acesso restrito ao administrador']);
     exit;
 }
 
