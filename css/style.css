@@ -225,6 +225,52 @@ body {
     color: #5f3d7a;
 }
 
+/* Responsividade integrada - páginas de login e cadastro */
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+img,
+canvas,
+svg,
+video {
+    max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+    max-width: 100%;
+}
+
+@media (max-width: 640px) {
+    body {
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    .login-container,
+    .login-card-box,
+    .landing-login {
+        width: calc(100% - 24px) !important;
+        max-width: 520px;
+        overflow-wrap: anywhere;
+    }
+
+    .tipos-login,
+    .tipo-card,
+    .auth-form {
+        width: 100%;
+    }
+
+    .auth-form button,
+    .login-container button,
+    .login-container .btn {
+        width: 100%;
+    }
+}
+
 @media (max-width: 800px) {
     body {
         padding: 18px 12px;

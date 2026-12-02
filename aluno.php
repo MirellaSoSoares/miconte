@@ -7,11 +7,11 @@ if (!isset($_SESSION['usuario_id']) || ($_SESSION['tipo'] ?? '') !== 'aluno') {
     exit;
 }
 
-$_SESSION['nome'] = $_SESSION['nome'] ?? ($_SESSION['usuario_nome'] ?? 'Aluno');
-$_SESSION['usuario_email'] = $_SESSION['usuario_email'] ?? ($_SESSION['email'] ?? 'email@exemplo.com');
+$_SESSION['usuario_nome'] = $_SESSION['usuario_nome'] ?? 'Aluno';
+$_SESSION['usuario_email'] = $_SESSION['usuario_email'] ?? 'email@exemplo.com';
 
-$usuarioNome = $_SESSION['nome'] ?? 'Aluno';
-$usuarioEmail = $_SESSION['usuario_email'] ?? 'email@exemplo.com';
+$usuarioNome = $_SESSION['usuario_nome'];
+$usuarioEmail = $_SESSION['usuario_email'];
 
 $stmt = $db->query("SELECT * FROM livros ORDER BY titulo");
 $livros = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -24,7 +24,7 @@ $livros = array_map(function ($livro) {
     return $livro;
 }, $livros);
 
-$generosDisponiveis = ['Todos', 'Romance', 'Fantasia', 'Terror'];
+$generosDisponiveis = ['Todos', 'Romance', 'Fantasia', 'Terror', 'Ação e aventura'];
 
 $livrosAlugados = [];
 try {
@@ -117,7 +117,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
                 <span>Configurações</span>
             </button>
 
-            <a href="#" class="nav-item outline" id="logoutBtn" style="text-decoration:none;color:#ffffff;display:flex;align-items:center;gap:10px;" onclick="if(confirm('Deseja sair da sua sessão?')){ window.location.href='logout.php'; } return false;">
+            <a href="#" class="nav-item outline" id="logoutBtn" style="text-decoration:none;color:#ffffff;display:flex;align-items:center;gap:10px;" onclick="if(confirm('Deseja sair da sua sessão?')){ window.location.href='logout.php?tipo=aluno'; } return false;">
                 <span>🚪</span>
                 <span>Sair</span>
             </a>
@@ -296,6 +296,10 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
         <div class="reserva-qr-container" aria-live="polite">
             <div class="reserva-qr-label">Utilize este QR para confirmar sua reserva</div>
             <div id="reservaQrCode" class="reserva-qr-code"></div>
+            <div class="reserva-qr-fallback">
+                <span>Código do QR:</span>
+                <code id="reservaQrCodigo"></code>
+            </div>
         </div>
 
         <div class="modal-details-actions">
@@ -582,12 +586,14 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
 
     function limparQrReserva() {
         const qrContainer = document.getElementById('reservaQrCode');
-        if (!qrContainer) return;
-        qrContainer.innerHTML = '';
+        const codigoElement = document.getElementById('reservaQrCodigo');
+        if (qrContainer) qrContainer.innerHTML = '';
+        if (codigoElement) codigoElement.textContent = '';
     }
 
     function renderizarQrReserva({ reservaId, livroId, data, hora, titulo }) {
         const qrContainer = document.getElementById('reservaQrCode');
+        const codigoElement = document.getElementById('reservaQrCodigo');
         if (!qrContainer) {
             return;
         }
@@ -601,6 +607,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
         });
 
         limparQrReserva();
+        if (codigoElement) codigoElement.textContent = payload;
 
         try {
             if (!window.qrcode) {

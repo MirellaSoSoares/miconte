@@ -49,9 +49,7 @@ try {
 
     $_SESSION['usuario_id'] = $usuario['id'];
     $_SESSION['usuario_email'] = $usuario['email'];
-    $_SESSION['email'] = $usuario['email'];
     $_SESSION['usuario_nome'] = $usuario['nome'];
-    $_SESSION['nome'] = $usuario['nome'];
     $_SESSION['tipo'] = $usuario['tipo'];
 
     if ($usuario['tipo'] === 'aluno') {
@@ -66,7 +64,6 @@ try {
     exit;
 
 } catch (Exception $e) {
-
     header("Location: login_" . $tipoLogin . ".php?erro=1");
     exit;
 }

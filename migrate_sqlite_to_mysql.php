@@ -4,7 +4,7 @@
 // CONFIGURAÇÃO
 // =====================================================
 
-$sqliteDsn = 'sqlite:C:\Users\Victor Hugo\Documents\miconte\miconte.sqlite';
+$sqliteDsn = 'sqlite:' . __DIR__ . DIRECTORY_SEPARATOR . 'miconte.sqlite';
 
 $mysqlDsn = 'mysql:host=127.0.0.1;dbname=mysql;charset=utf8mb4';
 $mysqlUser = 'root';

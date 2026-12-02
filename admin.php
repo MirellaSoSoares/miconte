@@ -111,11 +111,7 @@ try {
         ORDER BY r.data ASC, r.hora ASC
     ")->fetchAll(PDO::FETCH_ASSOC);
 
-    $livros = $db->query("
-        SELECT id, titulo, autor, quantidade, status
-        FROM livros
-        ORDER BY titulo ASC
-    ")->fetchAll(PDO::FETCH_ASSOC);
+    $livros = $db->query("\n        SELECT id, titulo, autor, generos, quantidade, status\n        FROM livros\n        ORDER BY titulo ASC\n    ")->fetchAll(PDO::FETCH_ASSOC);
 
     $alunos = $db->query("
         SELECT id, nome, email
@@ -147,7 +143,7 @@ if (isset($_GET['acao']) && $_GET['acao'] === 'obter_livro') {
     }
 
     try {
-        $stmt = $db->prepare('SELECT id, titulo, autor, quantidade, status FROM livros WHERE id = :id');
+        $stmt = $db->prepare('SELECT id, titulo, autor, capa, generos, quantidade, status FROM livros WHERE id = :id');
         $stmt->execute([':id' => $id]);
         $livro = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -205,6 +201,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['ad
         $status = 'disponivel';
     }
 
+    $generosPermitidos = ['Terror', 'Romance', 'Fantasia', 'Ficção científica', 'Ação e aventura'];
+    $genero = trim((string)($_POST['genero'] ?? ''));
+    if (!in_array($genero, $generosPermitidos, true)) {
+        $genero = 'Romance';
+    }
+
     try {
         if ($acao === 'adicionar_livro') {
             if ($quantidade === 0) {
@@ -212,11 +214,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['ad
             }
 
             $sinopse = trim((string)($_POST['sinopse'] ?? ''));
-            $genero = trim((string)($_POST['genero'] ?? ''));
-            $generosPermitidos = ['Terror', 'Romance', 'Fantasia', 'Ficção científica', 'Ação e aventura'];
-            if (!in_array($genero, $generosPermitidos, true)) {
-                $genero = 'Romance';
-            }
 
             $capaNome = null;
             if (isset($_FILES['capa']) && ($_FILES['capa']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
@@ -252,7 +249,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['ad
             echo json_encode([
                 'success' => true,
                 'id' => (int)$db->lastInsertId(),
-                'status' => $status
+                'status' => $status,
+                'genero' => $genero
             ], JSON_UNESCAPED_UNICODE);
         } else {
             $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
@@ -262,13 +260,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['acao'] ?? '', ['ad
                 exit;
             }
 
-            $stmt = $db->prepare('UPDATE livros SET quantidade = ?, status = ? WHERE id = ?');
-            $stmt->execute([$quantidade, $status, $id]);
+            $capaNova = null;
+            $capaAtualizada = false;
+
+            if (isset($_FILES['capa']) && ($_FILES['capa']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                if (($_FILES['capa']['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'mensagem' => 'Erro ao enviar a imagem da capa.']);
+                    exit;
+                }
+
+                $extensao = strtolower(pathinfo($_FILES['capa']['name'], PATHINFO_EXTENSION));
+                if (!in_array($extensao, ['png', 'jpg', 'jpeg'], true)) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'mensagem' => 'A capa deve ser PNG, JPG ou JPEG.']);
+                    exit;
+                }
+
+                $pasta = __DIR__ . '/imagens/capas';
+                if (!is_dir($pasta) && !mkdir($pasta, 0775, true)) {
+                    throw new Exception('Não foi possível criar a pasta de capas.');
+                }
+
+                $capaNova = 'capas/' . uniqid('capa_', true) . '.' . $extensao;
+                if (!move_uploaded_file($_FILES['capa']['tmp_name'], __DIR__ . '/imagens/' . $capaNova)) {
+                    http_response_code(500);
+                    echo json_encode(['success' => false, 'mensagem' => 'Não foi possível salvar a imagem da capa.']);
+                    exit;
+                }
+
+                $capaAtualizada = true;
+            }
+
+            if ($capaAtualizada) {
+                $stmtCapa = $db->prepare('SELECT capa FROM livros WHERE id = ?');
+                $stmtCapa->execute([$id]);
+                $capaAntiga = $stmtCapa->fetchColumn();
+
+                $stmt = $db->prepare('UPDATE livros SET quantidade = ?, status = ?, generos = ?, capa = ? WHERE id = ?');
+                $stmt->execute([$quantidade, $status, $genero, $capaNova, $id]);
+
+                if (!empty($capaAntiga) && $capaAntiga !== $capaNova) {
+                    $arquivoAntigo = __DIR__ . '/imagens/' . str_replace('/', DIRECTORY_SEPARATOR, $capaAntiga);
+                    if (is_file($arquivoAntigo) && strpos(str_replace('\\', '/', $capaAntiga), 'capas/') === 0) {
+                        @unlink($arquivoAntigo);
+                    }
+                }
+            } else {
+                $stmt = $db->prepare('UPDATE livros SET quantidade = ?, status = ?, generos = ? WHERE id = ?');
+                $stmt->execute([$quantidade, $status, $genero, $id]);
+
+                $stmtCapa = $db->prepare('SELECT capa FROM livros WHERE id = ?');
+                $stmtCapa->execute([$id]);
+                $capaNova = $stmtCapa->fetchColumn();
+            }
 
             echo json_encode([
                 'success' => true,
                 'id' => $id,
-                'status' => $status
+                'status' => $status,
+                'genero' => $genero,
+                'capa' => $capaNova ?: null
             ], JSON_UNESCAPED_UNICODE);
         }
     } catch (Exception $e) {
@@ -316,8 +368,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
         $update = $db->prepare("UPDATE livros SET quantidade = LEAST(quantidade + 1, 20), status = 'disponivel' WHERE id = ?");
         $update->execute([$livroId]);
 
+        $stmtLivro = $db->prepare('SELECT quantidade, status FROM livros WHERE id = ?');
+        $stmtLivro->execute([$livroId]);
+        $livroAtualizado = $stmtLivro->fetch(PDO::FETCH_ASSOC);
+
         $db->commit();
-        echo json_encode(['success' => true, 'id' => $id], JSON_UNESCAPED_UNICODE);
+        echo json_encode([
+            'success' => true,
+            'id' => $id,
+            'livro_id' => $livroId,
+            'quantidade' => (int)($livroAtualizado['quantidade'] ?? 0),
+            'status' => $livroAtualizado['status'] ?? 'disponivel'
+        ], JSON_UNESCAPED_UNICODE);
     } catch (Exception $e) {
         if ($db->inTransaction()) {
             $db->rollBack();
@@ -982,6 +1044,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             }
 
             .content {
+                width: 100%;
+                max-width: 100%;
                 padding: 16px 12px 32px;
             }
 
@@ -993,6 +1057,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
 
             .dashboard-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .form-grid,
+            .qr-grid,
+            .seguranca-list {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-conteudo {
+                max-height: calc(100vh - 32px);
+                overflow-y: auto;
+            }
+
+            .table-container {
+                -webkit-overflow-scrolling: touch;
+            }
+
+            table {
+                min-width: 620px;
             }
         }
 
@@ -1026,11 +1109,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                 <a href="#livros">Livros</a>
                 <a href="#alunos">Alunos</a>
                 <a href="#validar-qr">Validar QR</a>
-                <a href="#configuracoes">Configurações</a>
+                <a href="#configurações">Configurações</a>
             </nav>
 
             <div class="logout-box">
-                <a href="logout.php">Sair</a>
+                <a href="logout.php?tipo=admin">Sair</a>
             </div>
         </aside>
 
@@ -1125,6 +1208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                             <tr>
                                 <th>Título</th>
                                 <th>Autor</th>
+                                <th>Gênero</th>
                                 <th>Quantidade</th>
                                 <th>Status</th>
                                 <th>Ações</th>
@@ -1136,10 +1220,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                                     <?php
                                         $statusLivro = $livro['status'] ?? 'disponivel';
                                         $disponivel = $statusLivro === 'disponivel' && (int)$livro['quantidade'] > 0;
+                                        $generoLivro = $livro['generos'] ?: 'Romance';
                                     ?>
                                     <tr data-id="<?php echo (int)$livro['id']; ?>">
                                         <td><?php echo htmlspecialchars($livro['titulo']); ?></td>
                                         <td><?php echo htmlspecialchars($livro['autor']); ?></td>
+                                        <td><?php echo htmlspecialchars($generoLivro); ?></td>
                                         <td><?php echo (int)$livro['quantidade']; ?></td>
                                         <td>
                                             <span class="badge <?php echo $disponivel ? 'ativo' : 'inativo'; ?>">
@@ -1156,7 +1242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="5" style="text-align:center; color:#666;">Nenhum livro encontrado.</td>
+                                    <td colspan="6" style="text-align:center; color:#666;">Nenhum livro encontrado.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -1198,7 +1284,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
 
                 <div class="campo">
                     <label for="codigo_qr">Código QR</label>
-                    <input type="text" id="codigo_qr" placeholder="Escaneie ou digite o código QR">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <input type="text" id="codigo_qr" placeholder="Escaneie ou digite o código QR" style="flex:1; min-width:0;">
+                        <button type="button" id="abrirCameraQr" title="Escanear pelo QR Code" aria-label="Abrir câmera para escanear QR Code" style="width:48px; height:48px; flex-shrink:0; border:2px solid #f3d55f; border-radius:8px; background:#fff; color:#722f37; cursor:pointer; font-size:1.35rem;">📷</button>
+                    </div>
                 </div>
 
                 <div class="actions" style="margin-top: 18px;">
@@ -1247,36 +1336,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
     </div>
 
     <!-- Modais -->
-    <div id="modalEditarLivro" class="modal">
-        <div class="modal-conteudo">
-            <span class="fechar" onclick="fecharModal('modalEditarLivro')">&times;</span>
-            <h3>Editar Livro</h3>
-
-            <form id="formEditarLivro">
-                <input type="hidden" name="acao" value="editar_livro">
-                <input type="hidden" name="id" id="editar_livro_id">
-                <div class="campo">
-                    <label for="editar_quantidade">Quantidade</label>
-                    <input type="number" id="editar_quantidade" name="quantidade" min="0" max="20" required>
-                </div>
-
-                <div class="campo">
-                    <label for="editar_status">Status</label>
-                    <select id="editar_status" name="status" required>
-                        <option value="disponivel">Disponível</option>
-                        <option value="indisponivel">Indisponível</option>
-                    </select>
-                </div>
-
-                <div class="actions" style="margin-top: 18px;">
-                    <button type="submit" class="btn primary">
-                        Salvar alterações
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <div id="modalAdicionarLivro" class="modal">
         <div class="modal-conteudo">
             <span class="fechar" onclick="fecharModal('modalAdicionarLivro')">&times;</span>
@@ -1329,81 +1388,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
         </div>
     </div>
 
-    <div id="modalEditarAluno" class="modal">
+    <div id="modalEditarLivro" class="modal">
         <div class="modal-conteudo">
-            <span class="fechar" onclick="fecharModal('modalEditarAluno')">&times;</span>
-            <h3>Editar Aluno</h3>
+            <span class="fechar" onclick="fecharModal('modalEditarLivro')">&times;</span>
+            <h3>Editar Livro</h3>
 
-            <form id="formEditarAluno">
-                <input type="hidden" name="id" id="editar_aluno_id">
-                <div class="campo">
-                    <label for="editar_nome">Nome</label>
-                    <input type="text" id="editar_nome" name="nome" required>
-                </div>
+            <form id="formEditarLivro" enctype="multipart/form-data">
+                <input type="hidden" name="acao" value="editar_livro">
+                <input type="hidden" id="editar_livro_id" name="id">
 
                 <div class="campo">
-                    <label for="editar_email">E-mail</label>
-                    <input type="email" id="editar_email" name="email" required>
+                    <label for="editar_quantidade">Quantidade</label>
+                    <input type="number" id="editar_quantidade" name="quantidade" min="0" max="20" required>
                 </div>
 
                 <div class="campo">
                     <label for="editar_status">Status</label>
-                    <select id="editar_status" name="status" required>
-                        <option value="ativo">Ativo</option>
-                        <option value="inativo">Inativo</option>
+                    <select id="editar_status" name="status">
+                        <option value="disponivel">Disponível</option>
+                        <option value="indisponivel">Indisponível</option>
                     </select>
                 </div>
 
+                <div class="campo">
+                    <label for="editar_genero">Gênero</label>
+                    <select id="editar_genero" name="genero">
+                        <option value="Romance">Romance</option>
+                        <option value="Terror">Terror</option>
+                        <option value="Fantasia">Fantasia</option>
+                        <option value="Ficção científica">Ficção científica</option>
+                        <option value="Ação e aventura">Ação e aventura</option>
+                    </select>
+                </div>
+
+                <div class="campo">
+                    <label for="editar_capa">Nova capa (PNG, JPG, JPEG)</label>
+                    <input type="file" id="editar_capa" name="capa" accept="image/png, image/jpeg">
+                    <small id="editar_capa_atual" style="color:#666;"></small>
+                </div>
+
                 <div class="actions" style="margin-top: 18px;">
-                    <button type="submit" class="btn primary">
-                        Salvar alterações
-                    </button>
+                    <button type="submit" class="btn primary">Salvar alterações</button>
                 </div>
             </form>
         </div>
     </div>
 
     <script>
-        function confirmarCancelamento(reservaId, button) {
-            if (confirm('Tem certeza que deseja cancelar esta reserva?')) {
-                fetch('cancelar_reserva.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: 'id=' + reservaId
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        button.closest('tr').remove();
-                        alert('Reserva cancelada com sucesso.');
-                    } else {
-                        alert('Erro ao cancelar a reserva. Tente novamente mais tarde.');
-                    }
-                })
-                .catch(error => {
-                    console.error('Erro:', error);
-                    alert('Erro ao cancelar a reserva. Tente novamente mais tarde.');
+        async function abrirModalEditarLivro(livroId) {
+            const modal = document.getElementById('modalEditarLivro');
+
+            try {
+                const response = await fetch('admin.php?acao=obter_livro&id=' + encodeURIComponent(livroId), {
+                    cache: 'no-store'
                 });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.mensagem || 'Não foi possível carregar o livro.');
+                }
+
+                document.getElementById('editar_livro_id').value = data.id;
+                document.getElementById('editar_quantidade').value = data.quantidade;
+                document.getElementById('editar_status').value = data.status || 'disponivel';
+
+                const genero = document.getElementById('editar_genero');
+                genero.value = data.generos || 'Romance';
+
+                document.getElementById('editar_capa').value = '';
+                document.getElementById('editar_capa_atual').textContent = data.capa
+                    ? 'Capa atual: ' + data.capa
+                    : 'Este livro ainda não possui capa.';
+
+                modal.style.display = 'block';
+            } catch (error) {
+                console.error('Erro:', error);
+                modal.style.display = 'none';
+                alert(error.message || 'Não foi possível abrir a edição do livro.');
             }
-        }
-
-        function abrirModalEditarLivro(livroId) {
-            // Preencher o formulário com os dados do livro
-            fetch('admin.php?acao=obter_livro&id=' + livroId)
-                .then(response => response.json())
-                .then(data => {
-                    if (data) {
-                        document.getElementById('editar_livro_id').value = data.id;
-                        document.getElementById('editar_quantidade').value = data.quantidade;
-                        document.getElementById('editar_status').value = data.status || 'disponivel';
-
-                        // Abrir o modal
-                        document.getElementById('modalEditarLivro').style.display = 'block';
-                    }
-                })
-                .catch(error => console.error('Erro:', error));
         }
 
         function abrirModalAdicionarLivro() {
@@ -1412,24 +1475,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
 
             // Abrir o modal
             document.getElementById('modalAdicionarLivro').style.display = 'block';
-        }
-
-        function abrirModalEditarAluno(alunoId) {
-            // Preencher o formulário com os dados do aluno
-            fetch('obter_aluno.php?id=' + alunoId)
-                .then(response => response.json())
-                .then(data => {
-                    if (data) {
-                        document.getElementById('editar_aluno_id').value = data.id;
-                        document.getElementById('editar_nome').value = data.nome;
-                        document.getElementById('editar_email').value = data.email;
-                        document.getElementById('editar_status').value = data.status;
-
-                        // Abrir o modal
-                        document.getElementById('modalEditarAluno').style.display = 'block';
-                    }
-                })
-                .catch(error => console.error('Erro:', error));
         }
 
         async function validarQRCode() {
@@ -1501,11 +1546,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                     // Atualizar a linha da tabela correspondente
                     var linha = document.querySelector('tr[data-id="' + data.id + '"]');
                     if (linha) {
-                        linha.querySelector('td:nth-child(3)').textContent = formData.get('quantidade');
+                        linha.querySelector('td:nth-child(3)').textContent = formData.get('genero');
+                        linha.querySelector('td:nth-child(4)').textContent = formData.get('quantidade');
 
                         var status = formData.get('status');
                         var disponivel = status === 'disponivel' && Number(formData.get('quantidade')) > 0;
-                        var badge = linha.querySelector('td:nth-child(4) .badge');
+                        var badge = linha.querySelector('td:nth-child(5) .badge');
                         badge.textContent = disponivel ? 'Disponível' : 'Indisponível';
                         badge.className = 'badge ' + (disponivel ? 'ativo' : 'inativo');
                     }
@@ -1544,6 +1590,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                     novaLinha.innerHTML = `
                         <td>${escapeHtml(formData.get('titulo'))}</td>
                         <td>${escapeHtml(formData.get('autor'))}</td>
+                        <td>${escapeHtml(formData.get('genero'))}</td>
                         <td>${quantidade}</td>
                         <td>
                             <span class="badge ${statusDisponivel ? 'ativo' : 'inativo'}">
@@ -1567,40 +1614,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             .catch(error => {
                 console.error('Erro:', error);
                 alert('Erro ao adicionar livro. Tente novamente.');
-            });
-        });
-
-        // Enviar formulário de edição de aluno
-        document.getElementById('formEditarAluno').addEventListener('submit', function(e) {
-            e.preventDefault();
-
-            var formData = new FormData(this);
-
-            fetch('editar_aluno.php', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Atualizar a linha da tabela correspondente
-                    var linha = document.querySelector('tr[data-id="' + data.id + '"]');
-                    if (linha) {
-                        linha.querySelector('td:nth-child(1)').textContent = formData.get('nome');
-                        linha.querySelector('td:nth-child(2)').textContent = formData.get('email');
-                        linha.querySelector('td:nth-child(3) .badge').textContent = formData.get('status') === 'ativo' ? 'Ativo' : 'Inativo';
-                        linha.querySelector('td:nth-child(3) .badge').className = 'badge ' + (formData.get('status') === 'ativo' ? 'ativo' : 'inativo');
-                    }
-
-                    alert('Aluno atualizado com sucesso.');
-                    fecharModal('modalEditarAluno');
-                } else {
-                    alert('Erro ao atualizar aluno. Tente novamente.');
-                }
-            })
-            .catch(error => {
-                console.error('Erro:', error);
-                alert('Erro ao atualizar aluno. Tente novamente.');
             });
         });
 
@@ -1658,10 +1671,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             })
             .then(function (data) {
                 if (data.success) {
-                    var botao = document.querySelector('[onclick="excluirReserva(' + data.id + ')"]');
+                    var botao = document.querySelector('[onclick="excluirReserva(' + data.id + ')" ]');
                     if (botao) {
                         botao.closest('tr').remove();
                     }
+
+                    var linhaLivro = document.querySelector('#livros tr[data-id="' + data.livro_id + '"]');
+                    if (linhaLivro) {
+                        var quantidade = Number(data.quantidade);
+                        var disponivel = data.status === 'disponivel' && quantidade > 0;
+
+                        linhaLivro.querySelector('td:nth-child(4)').textContent = quantidade;
+
+                        var badgeStatus = linhaLivro.querySelector('td:nth-child(5) .badge');
+                        if (badgeStatus) {
+                            badgeStatus.textContent = disponivel ? 'Disponível' : 'Indisponível';
+                            badgeStatus.classList.toggle('ativo', disponivel);
+                            badgeStatus.classList.toggle('inativo', !disponivel);
+                        }
+                    }
+
                     alert('Reserva excluída e exemplar devolvido ao estoque.');
                 }
             })
@@ -1678,6 +1707,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
                 .replaceAll('"', '&quot;')
                 .replaceAll("'", '&#039;');
         }
+
+        document.getElementById('abrirCameraQr').addEventListener('click', async function () {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('Este navegador não permite acesso à câmera. Digite o código QR manualmente.');
+                return;
+            }
+
+            try {
+                await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                alert('Câmera autorizada. A leitura automática do QR ainda precisa ser conectada ao leitor visual.');
+            } catch (error) {
+                console.error('Erro ao acessar câmera:', error);
+                alert('Não foi possível acessar a câmera. Verifique as permissões do navegador.');
+            }
+        });
     </script>
 </body>
 </html>
