@@ -2,7 +2,6 @@
 require_once 'session_boot.php';
 include 'miconn.php';
 
-// Verifica login
 if (!isset($_SESSION['usuario_id']) || $_SESSION['tipo'] != 'aluno') {
     header("Location: index.php");
     exit;
@@ -10,7 +9,6 @@ if (!isset($_SESSION['usuario_id']) || $_SESSION['tipo'] != 'aluno') {
 
 $tabAtual = $_POST['tab'] ?? $_GET['tab'] ?? 'home';
 
-// Pega o id enviado pelo botão ou pela URL
 $livro = null;
 $livroId = $_POST['id'] ?? $_GET['id'] ?? null;
 if ($livroId !== null) {
