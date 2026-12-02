@@ -15,7 +15,7 @@ $livro = null;
 $livroId = $_POST['id'] ?? $_GET['id'] ?? null;
 if ($livroId !== null) {
     $id = (int) $livroId;
-    $stmt = $db->prepare("SELECT id, titulo, autor, capa, sinopse, quantidade, generos FROM livros WHERE id = :id");
+    $stmt = $db->prepare("SELECT id, titulo, autor, capa, sinopse, quantidade, status, generos FROM livros WHERE id = :id");
     $stmt->bindParam(':id', $id, PDO::PARAM_INT);
     $stmt->execute();
     $livro = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -130,6 +130,7 @@ if (!empty($livro['generos'])) {
     <script>
         window.livroSelecionado = <?php echo (int) ($livro['id'] ?? 0); ?>;
         const quantidadeDisponivel = Number(<?php echo (int) ($livro['quantidade'] ?? 0); ?>);
+        const statusDisponivel = <?php echo json_encode(($livro['status'] ?? 'disponivel') === 'disponivel'); ?>;
 
         let dataPicker = null;
 
@@ -160,7 +161,7 @@ if (!empty($livro['generos'])) {
             const inputHora = document.getElementById('hora');
             const confirmarBtn = document.querySelector('#calendarioModal button');
 
-            if (quantidadeDisponivel <= 0) {
+            if (!statusDisponivel || quantidadeDisponivel <= 0) {
                 mensagem.textContent = 'Que pena! Este exemplar acabou. Tente outro livro ou volte mais tarde.';
                 mensagem.style.display = 'block';
                 mensagem.style.color = '#b00020';
@@ -223,7 +224,7 @@ if (!empty($livro['generos'])) {
             const data = document.getElementById('data').value;
             const hora = document.getElementById('hora').value;
 
-            if (quantidadeDisponivel <= 0) {
+            if (!statusDisponivel || quantidadeDisponivel <= 0) {
                 atualizarStatusDisponibilidade();
                 return;
             }

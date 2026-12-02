@@ -95,7 +95,7 @@ if (!$livro_id || !$data || !$hora) {
 try {
     $db->beginTransaction();
 
-    $stmtLivro = $db->prepare("SELECT quantidade FROM livros WHERE id = :livro_id FOR UPDATE");
+    $stmtLivro = $db->prepare("SELECT quantidade, status FROM livros WHERE id = :livro_id FOR UPDATE");
     $stmtLivro->execute([':livro_id' => $livro_id]);
     $livro = $stmtLivro->fetch(PDO::FETCH_ASSOC);
 
@@ -105,7 +105,7 @@ try {
         exit;
     }
 
-    if ((int) $livro['quantidade'] <= 0) {
+    if (($livro['status'] ?? 'disponivel') !== 'disponivel' || (int) $livro['quantidade'] <= 0) {
         $db->rollBack();
         echo "Livro indisponível";
         exit;

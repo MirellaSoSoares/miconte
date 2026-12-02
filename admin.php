@@ -94,7 +94,6 @@ try {
             $db->exec("ALTER TABLE livros ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'disponivel' AFTER quantidade");
         }
     } catch (Exception $e) {
-        // As colunas são verificadas novamente pelas consultas seguintes.
     }
 
     $totalLivros = (int)$db->query('SELECT COUNT(*) FROM livros')->fetchColumn();
@@ -125,11 +124,9 @@ try {
 }
 
 try {
-    // Remover automaticamente reservas antigas vinculadas a contas administrativas.
     $db->exec("UPDATE livros l JOIN reservas r ON r.livro_id = l.id JOIN usuarios u ON u.id = r.aluno_id SET l.quantidade = LEAST(l.quantidade + 1, 20) WHERE u.tipo = 'admin'");
     $db->exec("DELETE r FROM reservas r JOIN usuarios u ON u.id = r.aluno_id WHERE u.tipo = 'admin'");
 } catch (Exception $e) {
-    // Ignorar erros ao remover reservas antigas.
 }
 
 if (isset($_GET['acao']) && $_GET['acao'] === 'obter_livro') {
@@ -1470,10 +1467,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
         }
 
         function abrirModalAdicionarLivro() {
-            // Limpar o formulário
             document.getElementById('formAdicionarLivro').reset();
-
-            // Abrir o modal
             document.getElementById('modalAdicionarLivro').style.display = 'block';
         }
 
@@ -1530,7 +1524,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             document.getElementById(modalId).style.display = 'none';
         }
 
-        // Enviar formulário de edição de livro
         document.getElementById('formEditarLivro').addEventListener('submit', function(e) {
             e.preventDefault();
 
@@ -1543,7 +1536,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // Atualizar a linha da tabela correspondente
                     var linha = document.querySelector('tr[data-id="' + data.id + '"]');
                     if (linha) {
                         linha.querySelector('td:nth-child(3)').textContent = formData.get('genero');
@@ -1568,7 +1560,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             });
         });
 
-        // Enviar formulário de adição de livro
         document.getElementById('formAdicionarLivro').addEventListener('submit', function(e) {
             e.preventDefault();
 
@@ -1581,7 +1572,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'excluir
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // Adicionar a nova linha na tabela
                     var tabela = document.querySelector('#livros table tbody');
                     var novaLinha = tabela.insertRow();
                     novaLinha.setAttribute('data-id', data.id);

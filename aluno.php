@@ -24,6 +24,12 @@ $livros = array_map(function ($livro) {
     return $livro;
 }, $livros);
 
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'livros') {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($livros, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 $generosDisponiveis = ['Todos', 'Romance', 'Fantasia', 'Terror', 'Ação e aventura'];
 
 $livrosAlugados = [];
@@ -535,8 +541,9 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
         }
 
         const quantidade = Number(livro.quantidade || 0);
+        const status = String(livro.status || 'disponivel');
 
-        if (quantidade <= 0) {
+        if (status !== 'disponivel' || quantidade <= 0) {
             mensagem.textContent = 'Que pena! Este exemplar acabou. Tente outro livro ou volte mais tarde.';
             mensagem.style.display = 'block';
             mensagem.style.color = '#b00020';
@@ -728,9 +735,22 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'alugados') {
 
     window.livroSelecionado = null;
 
-    function abrirCalendario(livroId) {
+    async function abrirCalendario(livroId) {
         window.livroSelecionado = livroId;
         resetarInputsReserva();
+
+        try {
+            const resposta = await fetch('aluno.php?ajax=livros', { cache: 'no-store' });
+            if (resposta.ok) {
+                const livrosAtuais = await resposta.json();
+                livrosAtuais.forEach(livroAtualizado => {
+                    const indice = livrosData.findIndex(item => Number(item.id) === Number(livroAtualizado.id));
+                    if (indice >= 0) livrosData[indice] = livroAtualizado;
+                });
+            }
+        } catch (error) {
+            console.warn('Não foi possível atualizar a disponibilidade agora.', error);
+        }
 
         const livro = livrosData.find(item => Number(item.id) === Number(livroId));
         atualizarStatusDisponibilidade(livro);
